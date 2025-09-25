@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
 import { Container, Table, Button, Form, Alert, Spinner, Modal, Row, Col } from 'react-bootstrap';
 import { motion } from 'framer-motion';
-import { Edit, Save, Trash2, XCircle, Download } from 'lucide-react';
+import { Edit, Save, Trash2, Download } from 'lucide-react';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { categories } from '../data';
 
@@ -34,6 +34,12 @@ export default function ManageSongs() {
 
   const fetchSongs = async () => {
     setLoading(true);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      setError("You must be logged in to manage songs.");
+      setLoading(false);
+      return;
+    }
     const { data, error } = await supabase
       .from('songs')
       .select('*');
@@ -112,8 +118,15 @@ export default function ManageSongs() {
         audioUrl = publicUrl;
       }
       
-      const combinedScale = editFormData.scale;
-      const finalData = { ...editFormData, scale: combinedScale, ppt_url: pptUrl, audio_url: audioUrl };
+      // Create the object for Supabase, ensuring correct data types.
+      const finalData = { 
+        ...editFormData, 
+        // Explicitly parse tempo to a number. If it's empty, send null.
+        tempo: editFormData.tempo ? parseInt(editFormData.tempo, 10) : null,
+        scale: editFormData.scale, 
+        ppt_url: pptUrl, 
+        audio_url: audioUrl 
+      };
 
       const { error: updateError } = await supabase
         .from('songs')
@@ -125,6 +138,7 @@ export default function ManageSongs() {
       setShowModal(false);
       fetchSongs();
     } catch (err) {
+      console.error("Error saving song:", err);
       setError(`Failed to save changes: ${err.message}`);
     } finally {
       setIsSaving(false);
